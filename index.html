@@ -1,0 +1,491 @@
+winza bet
+<!DOCTYPE html>
+<html lang="am">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>FAST KENO PRO - የላቀ ስርዓት</title>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+        background: linear-gradient(135deg, #0f172a 0%, #0a0a1a 100%);
+        color: white;
+        font-family: 'Segoe UI', 'Poppins', system-ui, sans-serif;
+        min-height: 100vh;
+        padding: 15px;
+        padding-bottom: 100px;
+    }
+    .header {
+        background: linear-gradient(135deg, #1e293b, #0f172a);
+        border-radius: 30px;
+        padding: 20px;
+        margin-bottom: 15px;
+        border: 1px solid rgba(255, 215, 0, 0.3);
+    }
+    .game-title { font-size: 28px; font-weight: bold; color: #ffd700; text-align: center; letter-spacing: 2px; }
+    .balance-row { display: flex; justify-content: space-between; margin-top: 10px; font-size: 14px; }
+    .balance-amount { font-size: 24px; font-weight: bold; color: #ffd700; }
+    .timer { background: #000000aa; padding: 8px 15px; border-radius: 30px; font-family: monospace; font-size: 18px; font-weight: bold; }
+    .prize-table { background: #0f172a; border-radius: 20px; padding: 12px; margin-bottom: 15px; overflow-x: auto; }
+    .prize-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+    .prize-item { text-align: center; flex: 1; background: #1e293b; padding: 8px 4px; border-radius: 12px; }
+    .prize-match { font-weight: bold; color: #ffd700; }
+    .prize-pay { font-size: 11px; color: #94a3b8; }
+    .drawn-section { background: #0f172a; border-radius: 20px; padding: 15px; margin-bottom: 15px; }
+    .drawn-numbers { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .drawn-ball { width: 45px; height: 45px; background: linear-gradient(135deg, #ffd700, #ff8c00); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; color: #000; }
+    .keno-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; background: #0f172a; padding: 15px; border-radius: 25px; margin-bottom: 15px; max-height: 320px; overflow-y: auto; }
+    .keno-cell { background: #1e293b; padding: 10px 4px; text-align: center; border-radius: 10px; font-weight: bold; font-size: 13px; cursor: pointer; border: 1px solid #334155; }
+    .keno-cell.selected { background: #ffd700; color: #000; transform: scale(0.98); box-shadow: 0 0 10px #ffd700; }
+    .keno-cell.hit { background: #22c55e; color: white; animation: hitPulse 0.3s; }
+    @keyframes hitPulse { 50% { transform: scale(1.1); background: #4ade80; } }
+    .bet-controls { background: #0f172a; border-radius: 30px; padding: 15px; margin-bottom: 15px; }
+    .bet-actions { display: flex; align-items: center; justify-content: space-between; background: #1e293b; border-radius: 50px; padding: 8px 15px; margin-bottom: 15px; }
+    .bet-btn { background: #334155; border: none; width: 50px; height: 50px; border-radius: 50%; font-size: 20px; font-weight: bold; color: white; cursor: pointer; }
+    .bet-amount { font-size: 28px; font-weight: bold; color: #ffd700; }
+    .special-btns { display: flex; gap: 10px; margin-bottom: 15px; }
+    .special-btn { flex: 1; background: #334155; border: none; padding: 12px; border-radius: 30px; font-weight: bold; cursor: pointer; }
+    .play-btn { width: 100%; background: linear-gradient(95deg, #ffd700, #ff8c00); border: none; padding: 18px; border-radius: 50px; font-size: 22px; font-weight: bold; color: #000; cursor: pointer; }
+    .play-btn:disabled { opacity: 0.5; }
+    .bottom-nav { position: fixed; bottom: 0; left: 0; width: 100%; background: #0f172a; display: flex; justify-content: space-around; padding: 12px 0 20px; border-top: 1px solid #334155; z-index: 100; }
+    .nav-item { text-align: center; color: #94a3b8; font-size: 12px; cursor: pointer; }
+    .nav-item.active { color: #ffd700; }
+    .nav-item i { font-size: 22px; display: block; margin-bottom: 4px; }
+    .stats-bar { display: flex; justify-content: space-between; background: #0f172a; padding: 12px 20px; border-radius: 30px; margin-bottom: 15px; font-size: 12px; }
+    .stat-value { font-weight: bold; color: #ffd700; }
+    .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); backdrop-filter: blur(10px); display: none; justify-content: center; align-items: center; z-index: 1000; }
+    .modal-card { background: #1e293b; padding: 30px; border-radius: 40px; width: 90%; max-width: 350px; text-align: center; border: 1px solid #ffd700; }
+    .modal-card input { width: 100%; padding: 12px; margin: 10px 0; border-radius: 30px; border: none; background: #0f172a; color: white; }
+    .win-popup { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: linear-gradient(135deg, #ffd700, #ff8c00); color: #000; padding: 20px 35px; border-radius: 60px; font-size: 22px; font-weight: bold; z-index: 2000; animation: winPop 0.4s; white-space: nowrap; }
+    @keyframes winPop { from { transform: translate(-50%, -50%) scale(0); } to { transform: translate(-50%, -50%) scale(1); } }
+    .selected-count { text-align: center; margin-bottom: 10px; font-size: 14px; color: #94a3b8; }
+    .admin-panel { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #030305; z-index: 5000; overflow-y: auto; display: none; padding: 20px; }
+    .admin-card { background: #14141c; border-radius: 25px; padding: 20px; margin-bottom: 20px; }
+    .admin-stats { display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap; }
+    .stat-card-admin { background: #1e293b; padding: 15px; border-radius: 20px; flex: 1; border-left: 4px solid #ffd700; }
+    .list-scroll { max-height: 250px; overflow-y: auto; background: #0f172a; border-radius: 20px; padding: 10px; }
+    .list-item { padding: 12px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .fake-badge { background: #22c55e33; padding: 2px 8px; border-radius: 20px; font-size: 10px; }
+</style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+<!-- Game Screen -->
+<div id="gameScreen">
+    <div class="header">
+        <div class="game-title">🎲 FAST KENO PRO</div>
+        <div class="balance-row">
+            <span>💰 ባላንስ</span>
+            <span class="balance-amount" id="balanceAmount">0.00</span>
+            <span>ETB</span>
+        </div>
+        <div class="balance-row">
+            <span>🆔 ID: <span id="userId">---</span></span>
+            <span class="timer" id="timer">00:34</span>
+        </div>
+    </div>
+
+    <div class="prize-table">
+        <div class="prize-row">
+            <div class="prize-item"><div class="prize-match">Match 0</div><div class="prize-pay">0x</div></div>
+            <div class="prize-item"><div class="prize-match">Match 5</div><div class="prize-pay">x5</div></div>
+            <div class="prize-item"><div class="prize-match">Match 6</div><div class="prize-pay">x30</div></div>
+            <div class="prize-item"><div class="prize-match">Match 7</div><div class="prize-pay">x100</div></div>
+            <div class="prize-item"><div class="prize-match">Match 8</div><div class="prize-pay">x300</div></div>
+            <div class="prize-item"><div class="prize-match">Match 9</div><div class="prize-pay">x2000</div></div>
+            <div class="prize-item"><div class="prize-match">Match 10</div><div class="prize-pay">x10000</div></div>
+        </div>
+    </div>
+
+    <div class="drawn-section">
+        <div class="drawn-title">🎯 የመጨረሻ ውጤቶች</div>
+        <div class="drawn-numbers" id="lastDrawn"></div>
+    </div>
+
+    <div class="keno-grid" id="kenoGrid"></div>
+    <div class="selected-count" id="selectedCount">0 / 10 ተመርጠዋል</div>
+
+    <div class="bet-controls">
+        <div class="bet-actions">
+            <button class="bet-btn" onclick="changeBet(-10)">-</button>
+            <span class="bet-amount" id="betAmount">10</span>
+            <button class="bet-btn" onclick="changeBet(10)">+</button>
+        </div>
+        <div class="special-btns">
+            <button class="special-btn" onclick="setBetX2()">X2</button>
+            <button class="special-btn" onclick="setMaxBet()">MAX</button>
+        </div>
+        <button id="playBtn" class="play-btn" onclick="startGame()">🎲 PLAY</button>
+    </div>
+
+    <div class="stats-bar">
+        <div class="stat-item">🏆 አጠቃላይ<br><span class="stat-value" id="allGames">0</span></div>
+        <div class="stat-item">🎫 የኔ ጨዋታዎች<br><span class="stat-value" id="myGames">0</span></div>
+        <div class="stat-item">💰 የኔ ውርርድ<br><span class="stat-value" id="myBets">0</span></div>
+        <div class="stat-item">🏆 አሸናፊነት<br><span class="stat-value" id="myWinRate">0</span>%</div>
+    </div>
+
+    <div class="bottom-nav">
+        <div class="nav-item active" onclick="location.reload()"><i class="fas fa-gamepad"></i><span>GAME</span></div>
+        <div class="nav-item" onclick="showHistory()"><i class="fas fa-history"></i><span>HISTORY</span></div>
+        <div class="nav-item" onclick="openDeposit()"><i class="fas fa-coins"></i><span>DEPOSIT</span></div>
+        <div class="nav-item" onclick="openWithdraw()"><i class="fas fa-hand-holding-usd"></i><span>WITHDRAW</span></div>
+    </div>
+</div>
+
+<!-- Deposit Modal -->
+<div id="depositModal" class="modal">
+    <div class="modal-card">
+        <h2 style="color:#ffd700;">📱 ብር ሙላ</h2>
+        <p>በቴሌብር ወደ 0998012433 ይላኩ</p>
+        <div style="background:#000; padding:15px; border-radius:30px; margin:15px 0;"><h3 style="color:#ffd700;">0998012433</h3></div>
+        <input type="text" id="depositName" placeholder="የላኪ ስም">
+        <input type="number" id="depositAmount" placeholder="መጠን">
+        <button onclick="submitDeposit()" style="background:#ffd700; border:none; padding:12px; border-radius:30px; font-weight:bold;">ጥያቄ ላክ</button>
+        <button onclick="closeDeposit()" style="background:#334155; border:none; padding:12px; border-radius:30px; margin-top:10px;">ዝጋ</button>
+    </div>
+</div>
+
+<!-- Withdraw Modal -->
+<div id="withdrawModal" class="modal">
+    <div class="modal-card">
+        <h2 style="color:#ffd700;">💸 ገንዘብ አውጣ</h2>
+        <input type="number" id="withdrawAmount" placeholder="መጠን (ከ100 በላይ)">
+        <input type="text" id="withdrawAccount" placeholder="ቴሌብር/ባንክ ቁጥር">
+        <button onclick="submitWithdraw()" style="background:#e63946; border:none; padding:12px; border-radius:30px; font-weight:bold; color:white;">ጥያቄ ላክ</button>
+        <button onclick="closeWithdraw()" style="background:#334155; border:none; padding:12px; border-radius:30px; margin-top:10px;">ዝጋ</button>
+    </div>
+</div>
+
+<!-- Admin Panel -->
+<div id="adminPanel" class="admin-panel">
+    <div style="display:flex; justify-content:space-between; margin-bottom:20px;">
+        <h2 style="color:#ffd700;">👑 ADMIN COMMAND CENTER</h2>
+        <button onclick="closeAdmin()" style="background:#e63946; border:none; padding:10px 20px; border-radius:30px;">ዝጋ</button>
+    </div>
+    <div class="admin-stats">
+        <div class="stat-card-admin"><small>ጠቅላላ ተጫዋቾች</small><br><b id="adminTotalUsers">0</b></div>
+        <div class="stat-card-admin"><small>ሲስተም ባላንስ</small><br><b id="adminTotalBalance">0</b> ETB</div>
+    </div>
+    <div class="admin-card">
+        <h3>⚡ ፈጣን ሪቻርጅ</h3>
+        <input type="text" id="adminTargetId" placeholder="የተጫዋች ስልክ" style="width:100%; padding:12px; margin:10px 0; border-radius:20px; background:#0f172a; border:none; color:white;">
+        <input type="number" id="adminAmountVal" placeholder="ብር" style="width:100%; padding:12px; margin:10px 0; border-radius:20px; background:#0f172a; border:none; color:white;">
+        <button onclick="adminRecharge()" style="background:#ffd700; border:none; padding:12px; border-radius:30px; font-weight:bold;">ክሬዲት ሙላ</button>
+    </div>
+    <div class="admin-card">
+        <h3>📋 የዲፖዚት ጥያቄዎች</h3>
+        <div id="adminDepositsList" class="list-scroll"></div>
+    </div>
+    <div class="admin-card">
+        <h3>📋 የወጪ ጥያቄዎች (Withdrawals)</h3>
+        <div id="adminWithdrawsList" class="list-scroll"></div>
+    </div>
+    <div class="admin-card">
+        <h3>👥 ሁሉም ተጫዋቾች (እውነተኛ + ፌክ)</h3>
+        <div id="adminUsersList" class="list-scroll"></div>
+    </div>
+</div>
+
+<script>
+    const firebaseConfig = { databaseURL: "https://keno-for-default-rtdb.firebaseio.com/" };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let currentUser = null;
+    let selectedNumbers = new Set();
+    let gameActive = false;
+    let timerInterval = null;
+    let timeLeft = 34;
+    let currentIp = "";
+
+    fetch('https://api.ipify.org?format=json').then(r=>r.json()).then(d=>currentIp=d.ip).catch(()=>currentIp="local_"+Math.random());
+
+    const prizeMap = { 0: 0, 5: 5, 6: 30, 7: 100, 8: 300, 9: 2000, 10: 10000 };
+
+    // Build Grid
+    function buildGrid() {
+        const grid = document.getElementById('kenoGrid');
+        grid.innerHTML = '';
+        for(let i=1;i<=80;i++) {
+            let cell = document.createElement('div');
+            cell.className = 'keno-cell';
+            cell.innerText = i;
+            cell.onclick = (function(num){ return function(){ toggleSelect(num, this); }; })(i);
+            grid.appendChild(cell);
+        }
+    }
+
+    function toggleSelect(num, el) {
+        if(gameActive) return;
+        if(selectedNumbers.has(num)) {
+            selectedNumbers.delete(num);
+            el.classList.remove('selected');
+        } else {
+            if(selectedNumbers.size >= 10) return alert("ከፍተኛው 10 ቁጥሮች!");
+            selectedNumbers.add(num);
+            el.classList.add('selected');
+        }
+        document.getElementById('selectedCount').innerText = `${selectedNumbers.size} / 10 ተመርጠዋል`;
+    }
+
+    let currentBet = 10;
+    function changeBet(delta) { let newBet = currentBet+delta; if(newBet>=10 && newBet<=5000) { currentBet=newBet; document.getElementById('betAmount').innerText=currentBet; } }
+    function setBetX2() { if(currentBet*2<=5000) { currentBet*=2; document.getElementById('betAmount').innerText=currentBet; } else alert("ከፍተኛው 5000 ብር!"); }
+    function setMaxBet() { currentBet = Math.min(5000, currentUser?.balance||5000); document.getElementById('betAmount').innerText=currentBet; }
+
+    // Sound with EXACT 1.5 seconds
+    function playSound(num) {
+        try {
+            let audio = new (window.AudioContext || window.webkitAudioContext)();
+            let osc = audio.createOscillator();
+            let gain = audio.createGain();
+            osc.connect(gain);
+            gain.connect(audio.destination);
+            osc.frequency.value = 440 + (num % 20) * 8;
+            gain.gain.value = 0.15;
+            osc.start();
+            gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 1.5);
+            osc.stop(audio.currentTime + 1.5);
+        } catch(e) {}
+    }
+
+    function showWinMessage(msg) {
+        let div = document.createElement('div');
+        div.className = 'win-popup';
+        div.innerText = msg;
+        document.body.appendChild(div);
+        setTimeout(()=>div.remove(), 2500);
+    }
+
+    async function startGame() {
+        if(gameActive) return;
+        let bet = currentBet;
+        if(selectedNumbers.size < 2) return alert("ቢያንስ 2 ቁጥሮችን ይምረጡ!");
+        if(bet<10) return alert("ዝቅተኛው 10 ብር!");
+        if(currentUser.balance < bet) return alert("ባላንስ በቂ አይደለም!");
+        
+        gameActive = true;
+        document.getElementById('playBtn').disabled = true;
+        await db.ref(`users/${currentUser.id}/balance`).transaction(b => (b||0) - bet);
+        
+        let drawn = [];
+        while(drawn.length<20) { let r=Math.floor(Math.random()*80)+1; if(!drawn.includes(r)) drawn.push(r); }
+        
+        let lastDrawnDiv = document.getElementById('lastDrawn');
+        lastDrawnDiv.innerHTML = '';
+        for(let num of drawn) {
+            playSound(num);
+            let ball = document.createElement('div');
+            ball.className = 'drawn-ball';
+            ball.innerText = num;
+            lastDrawnDiv.appendChild(ball);
+            let cells = document.querySelectorAll('.keno-cell');
+            if(cells[num-1]) cells[num-1].classList.add('hit');
+            await new Promise(r => setTimeout(r, 400));
+        }
+        
+        let hits = [...selectedNumbers].filter(n => drawn.includes(n)).length;
+        let multiplier = prizeMap[hits] || 0;
+        let winAmount = bet * multiplier;
+        
+        if(winAmount > 0) {
+            await db.ref(`users/${currentUser.id}/balance`).transaction(b => (b||0) + winAmount);
+            await db.ref(`users/${currentUser.id}/wins`).transaction(w => (w||0) + 1);
+            showWinMessage(`🎉 አሸናፊ! ${winAmount} ብር! (${hits}/10 = ${multiplier}x) 🎉`);
+        } else {
+            showWinMessage(`😞 አልተሳካም! ግጥም: ${hits}/10`);
+        }
+        
+        await db.ref(`users/${currentUser.id}/totalGames`).transaction(g => (g||0) + 1);
+        await db.ref(`users/${currentUser.id}/totalBet`).transaction(tb => (tb||0) + bet);
+        
+        // Save game history
+        await db.ref(`game_history/${currentUser.id}`).push({
+            date: Date.now(), bet: bet, hits: hits, win: winAmount, drawn: drawn, selected: [...selectedNumbers]
+        });
+        
+        updateStatsDisplay();
+        
+        setTimeout(() => {
+            document.querySelectorAll('.keno-cell').forEach(c => c.classList.remove('selected', 'hit'));
+            selectedNumbers.clear();
+            document.getElementById('selectedCount').innerText = `0 / 10 ተመርጠዋል`;
+            gameActive = false;
+            document.getElementById('playBtn').disabled = false;
+            startTimer();
+        }, 2000);
+    }
+
+    async function updateStatsDisplay() {
+        if(!currentUser) return;
+        let snap = await db.ref("users").once('value');
+        let allGames = 0;
+        snap.forEach(u => allGames += (u.val().totalGames||0));
+        document.getElementById('allGames').innerText = allGames;
+        document.getElementById('myGames').innerText = currentUser.totalGames||0;
+        document.getElementById('myBets').innerText = currentUser.totalBet||0;
+        let winRate = currentUser.totalGames>0 ? ((currentUser.wins||0)/currentUser.totalGames*100).toFixed(1) : 0;
+        document.getElementById('myWinRate').innerText = winRate;
+    }
+
+    function startTimer() {
+        if(timerInterval) clearInterval(timerInterval);
+        timeLeft = 34;
+        updateTimerDisplay();
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            updateTimerDisplay();
+            if(timeLeft <= 0 && !gameActive && selectedNumbers.size >= 2) startGame();
+            else if(timeLeft <= 0) { clearInterval(timerInterval); startTimer(); }
+        }, 1000);
+    }
+    function updateTimerDisplay() { document.getElementById('timer').innerText = `${Math.floor(timeLeft/60).toString().padStart(2,'0')}:${(timeLeft%60).toString().padStart(2,'0')}`; }
+
+    // Auth with IP Lock
+    async function initUser() {
+        let savedId = localStorage.getItem('keno_user_id');
+        if(savedId) {
+            let snap = await db.ref(`users/${savedId}`).once('value');
+            if(snap.exists() && snap.val().ip === currentIp) {
+                currentUser = snap.val();
+                document.getElementById('userId').innerText = currentUser.id;
+                document.getElementById('balanceAmount').innerText = currentUser.balance.toFixed(2);
+                db.ref(`users/${currentUser.id}/balance`).on('value', s => { if(s.exists()) { currentUser.balance=s.val(); document.getElementById('balanceAmount').innerText=currentUser.balance.toFixed(2); } });
+                buildGrid(); startTimer(); updateStatsDisplay(); createFakePlayers(); return;
+            }
+        }
+        document.getElementById('authScreen') ? document.getElementById('authScreen').style.display='flex' : showLoginPrompt();
+    }
+
+    function showLoginPrompt() {
+        let phone = prompt("📱 እባክዎ ስልክ ቁጥርዎን ያስገቡ:");
+        if(phone && phone.length>=9) registerUser(phone);
+        else showLoginPrompt();
+    }
+
+    async function registerUser(phone) {
+        let ipKey = currentIp.replace(/\./g,'_');
+        let ipCheck = await db.ref(`ip_registry/${ipKey}`).once('value');
+        if(ipCheck.exists()) return alert("ይህ መሳሪያ አስቀድሞ አካውንት ከፍቷል!");
+        let exist = await db.ref(`users/${phone}`).once('value');
+        if(exist.exists()) return alert("ይህ ስልክ ተመዝግቧል!");
+        await db.ref(`users/${phone}`).set({
+            id: phone, password: "user"+phone, balance: 100, ip: currentIp, joined: Date.now(),
+            totalGames: 0, wins: 0, totalBet: 0
+        });
+        await db.ref(`ip_registry/${ipKey}`).set(phone);
+        localStorage.setItem('keno_user_id', phone);
+        alert("አካውንት ተፈጥሯል! 100 ብር ተሰጥቶዎታል!");
+        location.reload();
+    }
+
+    // Create 500+ Fake Players
+    async function createFakePlayers() {
+        let snap = await db.ref("users").once('value');
+        let count = 0;
+        snap.forEach(()=>count++);
+        if(count > 300) return;
+        for(let i=1;i<=500;i++) {
+            let fakeId = `user${1000+i}`;
+            let exists = await db.ref(`users/${fakeId}`).once('value');
+            if(!exists.exists()) {
+                await db.ref(`users/${fakeId}`).set({
+                    id: fakeId, password: "fake", balance: Math.floor(Math.random()*3000)+100,
+                    ip: "fake_device", isFake: true, totalGames: Math.floor(Math.random()*80),
+                    wins: Math.floor(Math.random()*40), totalBet: Math.floor(Math.random()*5000)
+                });
+            }
+        }
+    }
+
+    // Deposit/Withdraw
+    async function submitDeposit() {
+        let name = document.getElementById('depositName').value;
+        let amt = parseFloat(document.getElementById('depositAmount').value);
+        if(!name || !amt) return alert("መረጃ ይሙሉ!");
+        await db.ref('deposit_requests').push({ uid: currentUser.id, name, amount: amt, time: Date.now() });
+        alert("ጥያቄ ተልኳል! አድሚን ያረጋግጣል።");
+        closeDeposit();
+    }
+    async function submitWithdraw() {
+        let amt = parseFloat(document.getElementById('withdrawAmount').value);
+        let acc = document.getElementById('withdrawAccount').value;
+        if(amt<100) return alert("ዝቅተኛው 100 ብር!");
+        if(!acc) return alert("አካውንት ያስገቡ!");
+        if(currentUser.balance < amt) return alert("ባላንስ አይበቃም!");
+        await db.ref(`users/${currentUser.id}/balance`).transaction(b => (b||0)-amt);
+        await db.ref('withdrawals').push({ uid: currentUser.id, amount: amt, account: acc, time: Date.now() });
+        alert("ጥያቄ ተልኳል!");
+        closeWithdraw();
+    }
+
+    // Admin Access: Double tap OR 3x click on 21
+    let click21Count = 0;
+    function checkAdmin() {
+        let pwd = prompt("🔐 አድሚን ፓስወርድ:");
+        if(pwd === "fuadiran2129") {
+            document.getElementById('adminPanel').style.display = 'block';
+            loadAdminData();
+        } else if(pwd) alert("የተሳሳተ!");
+    }
+    document.body.ondblclick = () => checkAdmin();
+    
+    function onNumber21() {
+        click21Count++;
+        setTimeout(()=>click21Count=0, 1000);
+        if(click21Count>=3) checkAdmin();
+    }
+    
+    async function loadAdminData() {
+        let users = await db.ref("users").once('value');
+        let total=0, totalBal=0, html='';
+        users.forEach(u => { let val=u.val(); total++; totalBal+=(val.balance||0); 
+            html += `<div class="list-item"><span><b>${val.id}</b> ${val.isFake?'<span class="fake-badge">🤖 BOT</span>':''}<br><small>${val.ip||'no ip'}</small><br><small>Games:${val.totalGames||0} Wins:${val.wins||0}</small></span><span>${(val.balance||0).toFixed(2)} ETB</span></div>`;
+        });
+        document.getElementById('adminTotalUsers').innerText = total;
+        document.getElementById('adminTotalBalance').innerText = totalBal.toFixed(2);
+        document.getElementById('adminUsersList').innerHTML = html;
+        
+        let deposits = await db.ref("deposit_requests").once('value');
+        let depHtml = '';
+        deposits.forEach(d => { let val=d.val(); depHtml+=`<div class="list-item"><div><b>${val.uid}</b><br>${val.name}<br>${val.amount} ETB<br><small>${new Date(val.time).toLocaleString()}</small></div><button onclick="removeReq('deposit_requests','${d.key}')" style="background:#22c55e; border:none; padding:6px 12px; border-radius:20px;">✅</button></div>`; });
+        document.getElementById('adminDepositsList').innerHTML = depHtml || "<p>ምንም ጥያቄ የለም</p>";
+        
+        let withdraws = await db.ref("withdrawals").once('value');
+        let witHtml = '';
+        withdraws.forEach(w => { let val=w.val(); witHtml+=`<div class="list-item"><div><b>${val.uid}</b><br>${val.account}<br>${val.amount} ETB<br><small>${new Date(val.time).toLocaleString()}</small></div><button onclick="removeReq('withdrawals','${w.key}')" style="background:#22c55e; border:none; padding:6px 12px; border-radius:20px;">✅</button></div>`; });
+        document.getElementById('adminWithdrawsList').innerHTML = witHtml || "<p>ምንም ጥያቄ የለም</p>";
+    }
+    window.removeReq = async (ref,key) => { await db.ref(`${ref}/${key}`).remove(); alert("ተወግዷል"); loadAdminData(); };
+    window.adminRecharge = async () => {
+        let target = document.getElementById('adminTargetId').value;
+        let amt = parseFloat(document.getElementById('adminAmountVal').value);
+        if(!target || isNaN(amt)) return alert("መረጃ ያስገቡ!");
+        let snap = await db.ref(`users/${target}`).once('value');
+        if(!snap.exists()) return alert("ተጫዋቹ አልተገኘም!");
+        await db.ref(`users/${target}/balance`).transaction(b => (b||0)+amt);
+        alert(`ለ ${target} ${amt} ብር ተሞልቷል!`);
+    };
+    function closeAdmin() { document.getElementById('adminPanel').style.display = 'none'; }
+    function openDeposit() { document.getElementById('depositModal').style.display = 'flex'; }
+    function closeDeposit() { document.getElementById('depositModal').style.display = 'none'; }
+    function openWithdraw() { document.getElementById('withdrawModal').style.display = 'flex'; }
+    function closeWithdraw() { document.getElementById('withdrawModal').style.display = 'none'; }
+    function showHistory() { alert("📜 የጨዋታ ታሪክ በቅርቡ ይጨመራል"); }
+
+    // Override toggle for number 21 detection
+    const originalToggle = window.toggleSelect;
+    window.toggleSelect = function(num, el) {
+        if(num === 21) onNumber21();
+        originalToggle(num, el);
+    };
+    
+    initUser();
+    createFakePlayers();
+</script>
+</body>
+</html>
